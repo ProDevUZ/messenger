@@ -1,0 +1,17 @@
+{
+  "name": "analog-messenger",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "mobile:start": "npm --workspace @analog/mobile run start",
+    "mobile:ios": "npm --workspace @analog/mobile run ios",
+    "mobile:android": "npm --workspace @analog/mobile run android",
+    "typecheck": "npm --workspace @analog/mobile run typecheck"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
