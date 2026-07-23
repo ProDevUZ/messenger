@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MainTabParamList, RootStackParamList } from './navigation/types';
-import { ContactsScreen } from './screens/ContactsScreen';
+import { ContactsTabScreen, ContactSelectionScreen } from './screens/ContactsScreen';
 import { ConversationScreen } from './screens/ConversationScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -34,7 +34,7 @@ function MainTabs() {
       })}
     >
       <Tabs.Screen name="Chats" component={HomeScreen} options={{ title: 'Chatlar' }} />
-      <Tabs.Screen name="Contacts" component={ContactsScreen} options={{ title: 'Kontaktlar' }} />
+      <Tabs.Screen name="Contacts" component={ContactsTabScreen} options={{ title: 'Kontaktlar' }} />
       <Tabs.Screen name="Settings" component={SettingsScreen} options={{ title: 'Sozlamalar' }} />
     </Tabs.Navigator>
   );
@@ -49,9 +49,7 @@ export default function App() {
           <RootStack.Navigator screenOptions={{ headerShown: false }}>
             <RootStack.Screen name="MainTabs" component={MainTabs} />
             <RootStack.Screen name="Conversation" component={ConversationScreen} />
-            <RootStack.Screen name="ContactSelection">
-              {() => <ContactsScreen selectionMode />}
-            </RootStack.Screen>
+            <RootStack.Screen name="ContactSelection" component={ContactSelectionScreen} />
           </RootStack.Navigator>
         </NavigationContainer>
       </AppStoreProvider>

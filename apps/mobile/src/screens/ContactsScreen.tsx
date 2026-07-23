@@ -1,18 +1,40 @@
 import { useMemo, useState } from 'react';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { CompositeScreenProps } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
-import { RootStackParamList } from '../navigation/types';
+import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { useAppStore } from '../store/AppStore';
 import { Contact } from '../types';
 import { contactFullName, matchesContact } from '../utils/contactSearch';
 
-type Props = { selectionMode?: boolean };
-type RootNavigation = NativeStackNavigationProp<RootStackParamList>;
+type ContactsContentProps = {
+  onBack?: () => void;
+  onOpenConversation: (conversationId: string) => void;
+};
 
-export function ContactsScreen({ selectionMode = false }: Props) {
-  const navigation = useNavigation<RootNavigation>();
+type ContactsTabProps = CompositeScreenProps<
+  BottomTabScreenProps<MainTabParamList, 'Contacts'>,
+  NativeStackScreenProps<RootStackParamList, 'MainTabs'>
+>;
+
+type ContactSelectionProps = NativeStackScreenProps<RootStackParamList, 'ContactSelection'>;
+
+export function ContactsTabScreen({ navigation }: ContactsTabProps) {
+  return <ContactsContent onOpenConversation={(conversationId) => navigation.navigate('Conversation', { conversationId })} />;
+}
+
+export function ContactSelectionScreen({ navigation }: ContactSelectionProps) {
+  return (
+    <ContactsContent
+      onBack={() => navigation.goBack()}
+      onOpenConversation={(conversationId) => navigation.replace('Conversation', { conversationId })}
+    />
+  );
+}
+
+function ContactsContent({ onBack, onOpenConversation }: ContactsContentProps) {
   const { contacts, createDirectConversation } = useAppStore();
   const [query, setQuery] = useState('');
   const visibleContacts = useMemo(
@@ -44,7 +66,7 @@ export function ContactsScreen({ selectionMode = false }: Props) {
       return;
     }
     const conversationId = createDirectConversation(contact.id);
-    navigation.navigate('Conversation', { conversationId });
+    onOpenConversation(conversationId);
   }
 
   const emptyText = contacts.length === 0 ? 'Kontaktlar mavjud emas' : 'Qidiruv bo‘yicha kontakt topilmadi';
@@ -53,8 +75,8 @@ export function ContactsScreen({ selectionMode = false }: Props) {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          {selectionMode ? (
-            <Pressable onPress={() => navigation.goBack()} hitSlop={12}><Text style={styles.back}>‹ Chatlar</Text></Pressable>
+          {onBack ? (
+            <Pressable onPress={onBack} hitSlop={12}><Text style={styles.back}>‹ Chatlar</Text></Pressable>
           ) : <View style={styles.headerSide} />}
           <Text style={styles.title}>Kontaktlar</Text>
           <View style={styles.headerSide} />
