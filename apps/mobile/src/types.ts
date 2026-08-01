@@ -1,16 +1,11 @@
 export type ConversationKind = 'direct';
 
-export type Contact = {
+export type UserIdentity = {
   id: string;
-  firstName: string;
-  lastName?: string;
   phoneNumber: string;
-  username?: string;
-  initials: string;
-  avatarColor: string;
-  isRegistered: boolean;
-  isOnline: boolean;
-  lastSeen?: string;
+  displayName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
 };
 
 export type MessageStatus = 'sending' | 'sent' | 'failed';
@@ -30,14 +25,12 @@ export type Message = {
 export type Conversation = {
   id: string;
   kind: 'direct';
-  peerId: string;
-  peerPhoneNumber: string;
-  contactId?: string;
+  peer: UserIdentity;
   title: string;
   subtitle: string;
   time: string;
-  unread: number;
   avatarColor: string;
+  avatarUrl: string | null;
   initials: string;
   updatedAt: number;
 };

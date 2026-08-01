@@ -10,7 +10,15 @@ export class MemoryAuthRepository implements AuthRepository {
     const existing = this.users.get(phoneNumber);
     if (existing) return existing;
     const now = new Date('2026-07-31T12:00:00.000Z');
-    const user = { id: `user-${this.users.size + 1}`, phoneNumber, createdAt: now, updatedAt: now };
+    const user = {
+      id: `user-${this.users.size + 1}`,
+      phoneNumber,
+      displayName: null,
+      username: null,
+      avatarUrl: null,
+      createdAt: now,
+      updatedAt: now,
+    };
     this.users.set(phoneNumber, user);
     this.userCreateCount += 1;
     return user;

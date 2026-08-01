@@ -7,6 +7,7 @@ import { AuthService } from './auth/service.js';
 import { ApiError } from './messaging/errors.js';
 import type { MessagingService } from './messaging/service.js';
 import type { RealtimePublisher } from './messaging/types.js';
+import type { UserDiscoveryService } from './users/service.js';
 
 const phoneLoginSchema = z.object({
   phoneNumber: z.string().min(1).transform((value, context) => {
@@ -31,6 +32,10 @@ const sendMessageSchema = z.object({
   clientMessageId: z.string().min(1).max(120).regex(/^[A-Za-z0-9._:-]+$/),
   body: z.string().trim().min(1).max(4000),
 });
+const userDiscoverySchema = z.object({
+  q: z.string().trim().min(2).max(80),
+  limit: z.coerce.number().int().min(1).max(20).default(10),
+});
 
 function bearerToken(request: Request): string | null {
   const authorization = request.header('authorization');
@@ -43,6 +48,8 @@ export function createApp(
   corsOrigin = '*',
   messagingService?: MessagingService,
   realtime?: RealtimePublisher,
+  developmentAuthEnabled = false,
+  userDiscoveryService?: UserDiscoveryService,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -54,6 +61,10 @@ export function createApp(
   });
 
   app.post('/v1/auth/phone', async (request, response) => {
+    if (!developmentAuthEnabled) {
+      response.status(404).json({ error: { code: 'DEVELOPMENT_AUTH_DISABLED', message: 'Endpoint topilmadi.' } });
+      return;
+    }
     const input = phoneLoginSchema.parse(request.body);
     const result = await authService.login(input.phoneNumber, input.deviceName ?? null);
     response.status(201).json(result);
@@ -76,6 +87,16 @@ export function createApp(
     if (!token) throw new AuthError('INVALID_ACCESS_TOKEN');
     response.json({ user: await authService.authenticate(token) });
   });
+
+  if (userDiscoveryService) {
+    app.get('/v1/users/discover', async (request, response) => {
+      const token = bearerToken(request);
+      if (!token) throw new AuthError('INVALID_ACCESS_TOKEN');
+      const principal = await authService.authenticateSession(token);
+      const query = userDiscoverySchema.parse(request.query);
+      response.json({ users: await userDiscoveryService.search(principal.user.id, query.q, query.limit) });
+    });
+  }
 
   if (messagingService) {
     const authenticate = async (request: Request) => {

@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 import type { AuthResponse } from './types';
+import { resolveApiUrl, resolveWebSocketUrl, type MobilePlatform } from '../config/api';
 
-const fallbackApiUrl = Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000';
-export const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? fallbackApiUrl).replace(/\/$/, '');
-export const webSocketUrl = `${apiUrl.replace(/^http/, 'ws')}/v1/ws`;
+export const apiUrl = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, __DEV__, Platform.OS as MobilePlatform);
+export const webSocketUrl = resolveWebSocketUrl(apiUrl, __DEV__);
 
 type ApiErrorBody = { error?: { code?: string; message?: string } };
 

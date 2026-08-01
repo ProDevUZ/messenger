@@ -1,5 +1,4 @@
-import { demoContacts } from '../data/contacts';
-import type { Contact, Conversation, Message } from '../types';
+import type { Conversation, Message } from '../types';
 
 export type HistoryState = {
   nextCursor: string | null;
@@ -9,7 +8,6 @@ export type HistoryState = {
 };
 
 export type AppState = {
-  contacts: Contact[];
   conversations: Conversation[];
   messages: Record<string, Message[]>;
   history: Record<string, HistoryState>;
@@ -17,11 +15,12 @@ export type AppState = {
   conversationsError: string | null;
 };
 
-export const initialState: AppState = {
-  contacts: demoContacts,
-  conversations: [],
-  messages: {},
-  history: {},
-  conversationsLoading: true,
-  conversationsError: null,
-};
+export function createInitialState(): AppState {
+  return {
+    conversations: [],
+    messages: {},
+    history: {},
+    conversationsLoading: true,
+    conversationsError: null,
+  };
+}

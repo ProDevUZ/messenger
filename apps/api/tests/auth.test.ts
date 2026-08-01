@@ -14,10 +14,16 @@ const config = {
 function setup() {
   const repository = new MemoryAuthRepository();
   const service = new AuthService(repository, config, () => new Date(fixedNow));
-  return { app: createApp(service), repository };
+  return { app: createApp(service, '*', undefined, undefined, true), repository };
 }
 
 describe('phone authentication', () => {
+  it('does not expose development phone login unless explicitly enabled', async () => {
+    const repository = new MemoryAuthRepository();
+    const service = new AuthService(repository, config, () => new Date(fixedNow));
+    await request(createApp(service)).post('/v1/auth/phone').send({ phoneNumber: '901234567' }).expect(404);
+    expect(repository.userCreateCount).toBe(0);
+  });
   it('normalizes a local number, creates a user and opens a session', async () => {
     const { app, repository } = setup();
     const response = await request(app)

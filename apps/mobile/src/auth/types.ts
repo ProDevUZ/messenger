@@ -1,6 +1,9 @@
 export type AuthUser = {
   id: string;
   phoneNumber: string;
+  displayName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
   createdAt: string;
 };
 

@@ -9,11 +9,15 @@ import {
   type ServerConversation,
   type ServerMessage,
 } from '../messaging/api';
-import type { Contact, Conversation, Message } from '../types';
-import { initialState, type AppState } from './reducer';
+import type { UserIdentity, Conversation, Message } from '../types';
+import { identityInitials, identityTitle } from '../utils/identity';
+import { discoverUsers as requestDiscoveredUsers } from '../users/api';
+import { createInitialState, type AppState } from './reducer';
+import { addOptimisticMessage } from './transitions';
 
 type AppStore = AppState & {
-  createDirectConversation: (contact: Contact) => Promise<string>;
+  createDirectConversation: (user: UserIdentity) => Promise<string>;
+  discoverUsers: (query: string) => Promise<UserIdentity[]>;
   refreshConversations: () => Promise<void>;
   loadMessages: (conversationId: string, reset?: boolean) => Promise<void>;
   loadOlderMessages: (conversationId: string) => Promise<void>;
@@ -24,33 +28,19 @@ type AppStore = AppState & {
 const AppStoreContext = createContext<AppStore | null>(null);
 let messageSequence = 0;
 
-function comparablePhone(phoneNumber: string): string {
-  return phoneNumber.replace(/\D/g, '');
-}
-
-function contactForPhone(contacts: Contact[], phoneNumber: string): Contact | undefined {
-  const comparable = comparablePhone(phoneNumber);
-  return contacts.find((contact) => comparablePhone(contact.phoneNumber) === comparable);
-}
-
-function conversationFromServer(server: ServerConversation, contacts: Contact[]): Conversation {
-  const contact = contactForPhone(contacts, server.peer.phoneNumber);
-  const title = contact ? [contact.firstName, contact.lastName].filter(Boolean).join(' ') : server.peer.phoneNumber;
-  const suffix = server.peer.phoneNumber.slice(-2);
+function conversationFromServer(server: ServerConversation): Conversation {
   return {
     id: server.id,
     kind: 'direct',
-    peerId: server.peer.id,
-    peerPhoneNumber: server.peer.phoneNumber,
-    contactId: contact?.id,
-    title,
+    peer: server.peer,
+    title: identityTitle(server.peer),
     subtitle: server.lastMessage?.body ?? 'Hali xabarlar yo‘q',
     time: server.lastMessage
       ? new Date(server.lastMessage.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })
       : '',
-    unread: 0,
-    avatarColor: contact?.avatarColor ?? '#667085',
-    initials: contact?.initials ?? suffix,
+    avatarColor: '#667085',
+    avatarUrl: server.peer.avatarUrl,
+    initials: identityInitials(server.peer),
     updatedAt: new Date(server.updatedAt).getTime(),
   };
 }
@@ -100,7 +90,7 @@ function updateConversationPreview(conversations: Conversation[], message: Messa
 
 export function AppStoreProvider({ children }: PropsWithChildren) {
   const { accessToken, authorizedRequest, refreshAccessToken, user } = useAuth();
-  const [state, setState] = useState<AppState>(initialState);
+  const [state, setState] = useState<AppState>(createInitialState);
   const stateRef = useRef(state);
 
   useEffect(() => {
@@ -109,7 +99,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
 
   const upsertServerConversation = useCallback(
     (server: ServerConversation) => {
-      const conversation = conversationFromServer(server, stateRef.current.contacts);
+      const conversation = conversationFromServer(server);
       setState((current) => ({
         ...current,
         conversations: [conversation, ...current.conversations.filter((item) => item.id !== conversation.id)],
@@ -124,7 +114,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
       const conversations = await fetchConversations(authorizedRequest);
       setState((current) => ({
         ...current,
-        conversations: conversations.map((item) => conversationFromServer(item, current.contacts)),
+        conversations: conversations.map(conversationFromServer),
         conversationsLoading: false,
         conversationsError: null,
       }));
@@ -138,12 +128,17 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
   }, [authorizedRequest]);
 
   const createDirectConversation = useCallback(
-    async (contact: Contact) => {
-      const server = await openDirectConversation(authorizedRequest, contact.phoneNumber);
+    async (selectedUser: UserIdentity) => {
+      const server = await openDirectConversation(authorizedRequest, selectedUser.phoneNumber);
       upsertServerConversation(server);
       return server.id;
     },
     [authorizedRequest, upsertServerConversation],
+  );
+
+  const discoverUsers = useCallback(
+    (query: string) => requestDiscoveredUsers(authorizedRequest, query),
+    [authorizedRequest],
   );
 
   const loadMessages = useCallback(
@@ -255,14 +250,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
         mine: true,
         status: 'sending',
       };
-      setState((current) => ({
-        ...current,
-        conversations: updateConversationPreview(current.conversations, optimistic),
-        messages: {
-          ...current.messages,
-          [conversationId]: mergeMessages(current.messages[conversationId] ?? [], [optimistic]),
-        },
-      }));
+      setState((current) => addOptimisticMessage(current, optimistic));
       await transmitMessage(conversationId, clientMessageId, text);
     },
     [transmitMessage, user],
@@ -359,6 +347,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
     () => ({
       ...state,
       createDirectConversation,
+      discoverUsers,
       refreshConversations,
       loadMessages,
       loadOlderMessages,
@@ -367,6 +356,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
     }),
     [
       createDirectConversation,
+      discoverUsers,
       loadMessages,
       loadOlderMessages,
       refreshConversations,

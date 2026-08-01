@@ -46,7 +46,7 @@ export function LoginScreen() {
           <View style={styles.logo}><Text style={styles.logoText}>A</Text></View>
           <Text style={styles.title}>Analog’ga kirish</Text>
           <Text style={styles.subtitle}>
-            Telefon raqamingizni kiriting. Hozirgi development bosqichida OTP talab qilinmaydi.
+            Development auth yoqilgan lokal muhitda telefon raqamingizni kiriting. Production’da bu kirish usuli o‘chirilgan.
           </Text>
           <Text style={styles.label}>Telefon raqami</Text>
           <TextInput

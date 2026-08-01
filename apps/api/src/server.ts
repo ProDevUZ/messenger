@@ -7,15 +7,24 @@ import { loadEnvironment } from './config.js';
 import { createDatabase } from './db.js';
 import { MessagingService } from './messaging/service.js';
 import { WebSocketHub } from './realtime/WebSocketHub.js';
+import { UserDiscoveryService } from './users/service.js';
 
 const environment = loadEnvironment();
 const database = createDatabase(environment.databaseUrl);
 const repository = new PrismaAuthRepository(database.prisma);
 const authService = new AuthService(repository, environment);
 const messagingService = new MessagingService(database.prisma);
+const userDiscoveryService = new UserDiscoveryService(database.prisma);
 const httpServer = createServer();
 const realtime = new WebSocketHub(httpServer, authService);
-const app = createApp(authService, environment.corsOrigin, messagingService, realtime);
+const app = createApp(
+  authService,
+  environment.corsOrigin,
+  messagingService,
+  realtime,
+  environment.developmentAuthEnabled,
+  userDiscoveryService,
+);
 httpServer.on('request', app);
 
 const server = httpServer.listen(environment.port, '0.0.0.0', () => {

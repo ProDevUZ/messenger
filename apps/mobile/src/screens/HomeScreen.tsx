@@ -60,6 +60,12 @@ export function HomeScreen() {
         ))}
       </View>
 
+      {conversationsError && conversations.length > 0 ? (
+        <Pressable onPress={() => void refreshConversations()} style={styles.errorBanner}>
+          <Text style={styles.errorText}>{conversationsError} Qayta urinish</Text>
+        </Pressable>
+      ) : null}
+
       <FlatList
         data={visibleItems}
         keyExtractor={(item) => item.id}
@@ -79,7 +85,7 @@ export function HomeScreen() {
         }
         renderItem={({ item }) => (
           <Pressable onPress={() => navigation.navigate('Conversation', { conversationId: item.id })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Avatar initials={item.initials} color={item.avatarColor} />
+            <Avatar initials={item.initials} color={item.avatarColor} url={item.avatarUrl} />
             <View style={styles.rowBody}>
               <View style={styles.rowTop}>
                 <Text numberOfLines={1} style={styles.name}>{item.title}</Text>
@@ -117,4 +123,6 @@ const styles = StyleSheet.create({
   preview: { color: '#667085', fontSize: 14, marginTop: 5 },
   emptyList: { flexGrow: 1, justifyContent: 'center' },
   empty: { color: '#98A2B3', paddingHorizontal: 24, textAlign: 'center' },
+  errorBanner: { backgroundColor: '#FEF3F2', marginBottom: 4, marginHorizontal: 16, padding: 10, borderRadius: 10 },
+  errorText: { color: '#B42318', fontSize: 12, fontWeight: '600', textAlign: 'center' },
 });

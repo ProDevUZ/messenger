@@ -11,6 +11,9 @@ function publicUser(session: SessionWithUser): PublicUser {
   return {
     id: session.user.id,
     phoneNumber: session.user.phoneNumber,
+    displayName: session.user.displayName,
+    username: session.user.username,
+    avatarUrl: session.user.avatarUrl,
     createdAt: session.user.createdAt.toISOString(),
   };
 }

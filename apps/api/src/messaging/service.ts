@@ -38,7 +38,13 @@ function apiConversation(conversation: ConversationPayload, currentUserId: strin
   return {
     id: conversation.id,
     type: 'DIRECT',
-    peer: { id: peer.id, phoneNumber: peer.phoneNumber },
+    peer: {
+      id: peer.id,
+      phoneNumber: peer.phoneNumber,
+      displayName: peer.displayName,
+      username: peer.username,
+      avatarUrl: peer.avatarUrl,
+    },
     lastMessage: conversation.messages[0] ? apiMessage(conversation.messages[0]) : null,
     createdAt: conversation.createdAt.toISOString(),
     updatedAt: conversation.updatedAt.toISOString(),

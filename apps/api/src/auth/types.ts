@@ -1,6 +1,9 @@
 export type UserRecord = {
   id: string;
   phoneNumber: string;
+  displayName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -22,6 +25,9 @@ export type SessionWithUser = SessionRecord & { user: UserRecord };
 export type PublicUser = {
   id: string;
   phoneNumber: string;
+  displayName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
   createdAt: string;
 };
 

@@ -10,6 +10,7 @@ import { AuthService } from '../src/auth/service.js';
 import { createDatabase } from '../src/db.js';
 import { MessagingService } from '../src/messaging/service.js';
 import { WebSocketHub } from '../src/realtime/WebSocketHub.js';
+import { UserDiscoveryService } from '../src/users/service.js';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL!;
 const config = {
@@ -25,9 +26,10 @@ async function createRuntime() {
   const database = createDatabase(testDatabaseUrl);
   const authService = new AuthService(new PrismaAuthRepository(database.prisma), config);
   const messagingService = new MessagingService(database.prisma);
+  const userDiscoveryService = new UserDiscoveryService(database.prisma);
   const server = createServer();
   const realtime = new WebSocketHub(server, authService);
-  server.on('request', createApp(authService, '*', messagingService, realtime));
+  server.on('request', createApp(authService, '*', messagingService, realtime, true, userDiscoveryService));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {

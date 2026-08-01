@@ -8,7 +8,7 @@ import { useAppStore } from '../store/AppStore';
 type Props = NativeStackScreenProps<RootStackParamList, 'Conversation'>;
 
 export function ConversationScreen({ navigation, route }: Props) {
-  const { contacts, conversations, history, loadMessages, loadOlderMessages, messages, retryMessage, sendMessage } = useAppStore();
+  const { conversations, history, loadMessages, loadOlderMessages, messages, retryMessage, sendMessage } = useAppStore();
   const [draft, setDraft] = useState('');
   const conversationId = route.params.conversationId;
   const conversation = conversations.find((item) => item.id === conversationId);
@@ -28,8 +28,11 @@ export function ConversationScreen({ navigation, route }: Props) {
     );
   }
 
-  const contact = conversation.contactId ? contacts.find((item) => item.id === conversation.contactId) : undefined;
-  const status = contact?.isOnline ? 'hozir onlayn' : conversation.peerPhoneNumber;
+  const identityDetail = conversation.peer.displayName
+    ? conversation.peer.phoneNumber
+    : conversation.peer.username
+      ? `@${conversation.peer.username}`
+      : null;
 
   function send() {
     const text = draft.trim();
@@ -43,10 +46,10 @@ export function ConversationScreen({ navigation, route }: Props) {
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
         <View style={styles.header}>
           <Pressable onPress={() => navigation.goBack()} hitSlop={14} accessibilityLabel="Orqaga"><Text style={styles.back}>‹</Text></Pressable>
-          <Avatar initials={conversation.initials} color={conversation.avatarColor} size={38} />
+          <Avatar initials={conversation.initials} color={conversation.avatarColor} url={conversation.avatarUrl} size={38} />
           <View style={styles.heading}>
             <Text numberOfLines={1} style={styles.title}>{conversation.title}</Text>
-            <Text numberOfLines={1} style={[styles.status, contact?.isOnline && styles.online]}>{status}</Text>
+            {identityDetail ? <Text numberOfLines={1} style={styles.status}>{identityDetail}</Text> : null}
           </View>
         </View>
 
@@ -56,10 +59,19 @@ export function ConversationScreen({ navigation, route }: Props) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.messages, conversationMessages.length === 0 && styles.emptyMessages]}
           ListHeaderComponent={
-            historyState?.nextCursor ? (
-              <Pressable disabled={historyState.loading} onPress={() => void loadOlderMessages(conversationId)} style={styles.loadOlder}>
-                {historyState.loading ? <ActivityIndicator color="#1677FF" /> : <Text style={styles.loadOlderText}>Oldingi xabarlar</Text>}
-              </Pressable>
+            historyState?.error || historyState?.nextCursor ? (
+              <View>
+                {historyState.error ? (
+                  <Pressable onPress={() => void loadMessages(conversationId, true)} style={styles.errorBanner}>
+                    <Text style={styles.errorText}>{historyState.error} Qayta urinish</Text>
+                  </Pressable>
+                ) : null}
+                {historyState.nextCursor ? (
+                  <Pressable disabled={historyState.loading} onPress={() => void loadOlderMessages(conversationId)} style={styles.loadOlder}>
+                    {historyState.loading ? <ActivityIndicator color="#1677FF" /> : <Text style={styles.loadOlderText}>Oldingi xabarlar</Text>}
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null
           }
           ListEmptyComponent={
@@ -114,7 +126,8 @@ const styles = StyleSheet.create({
   heading: { flex: 1, marginLeft: 10 },
   title: { color: '#101828', fontSize: 16, fontWeight: '700' },
   status: { color: '#667085', fontSize: 12, marginTop: 2 },
-  online: { color: '#12B76A' },
+  errorBanner: { backgroundColor: '#FEF3F2', borderRadius: 10, marginBottom: 10, padding: 10 },
+  errorText: { color: '#B42318', fontSize: 12, fontWeight: '600', textAlign: 'center' },
   messages: { padding: 14, paddingTop: 16 },
   emptyMessages: { flexGrow: 1, justifyContent: 'center' },
   emptyCard: { alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 14, maxWidth: 280, paddingHorizontal: 18, paddingVertical: 14 },
