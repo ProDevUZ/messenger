@@ -1,4 +1,4 @@
-export type ConversationKind = 'direct' | 'group' | 'channel';
+export type ConversationKind = 'direct';
 
 export type Contact = {
   id: string;
@@ -13,17 +13,25 @@ export type Contact = {
   lastSeen?: string;
 };
 
+export type MessageStatus = 'sending' | 'sent' | 'failed';
+
 export type Message = {
   id: string;
+  conversationId: string;
+  senderId: string;
+  clientMessageId: string;
   text: string;
+  createdAt: string;
   time: string;
   mine: boolean;
-  read?: boolean;
+  status: MessageStatus;
 };
 
 export type Conversation = {
   id: string;
-  kind: ConversationKind;
+  kind: 'direct';
+  peerId: string;
+  peerPhoneNumber: string;
   contactId?: string;
   title: string;
   subtitle: string;
@@ -32,6 +40,4 @@ export type Conversation = {
   avatarColor: string;
   initials: string;
   updatedAt: number;
-  verified?: boolean;
-  muted?: boolean;
 };

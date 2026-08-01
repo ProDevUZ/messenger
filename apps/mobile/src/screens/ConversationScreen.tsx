@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
 import { RootStackParamList } from '../navigation/types';
 import { useAppStore } from '../store/AppStore';
@@ -8,14 +8,16 @@ import { useAppStore } from '../store/AppStore';
 type Props = NativeStackScreenProps<RootStackParamList, 'Conversation'>;
 
 export function ConversationScreen({ navigation, route }: Props) {
-  const { contacts, conversations, markConversationRead, messages, sendMessage } = useAppStore();
+  const { contacts, conversations, history, loadMessages, loadOlderMessages, messages, retryMessage, sendMessage } = useAppStore();
   const [draft, setDraft] = useState('');
-  const conversation = conversations.find((item) => item.id === route.params.conversationId);
-  const conversationMessages = messages[route.params.conversationId] ?? [];
+  const conversationId = route.params.conversationId;
+  const conversation = conversations.find((item) => item.id === conversationId);
+  const conversationMessages = messages[conversationId] ?? [];
+  const historyState = history[conversationId];
 
   useEffect(() => {
-    markConversationRead(route.params.conversationId);
-  }, [markConversationRead, route.params.conversationId]);
+    void loadMessages(conversationId, true);
+  }, [conversationId, loadMessages]);
 
   if (!conversation) {
     return (
@@ -27,15 +29,13 @@ export function ConversationScreen({ navigation, route }: Props) {
   }
 
   const contact = conversation.contactId ? contacts.find((item) => item.id === conversation.contactId) : undefined;
-  const status = conversation.kind === 'direct'
-    ? contact?.isOnline ? 'hozir onlayn' : contact?.lastSeen ? `oxirgi faollik: ${contact.lastSeen}` : 'oflayn'
-    : conversation.kind === 'group' ? '128 a’zo' : '2 840 obunachi';
+  const status = contact?.isOnline ? 'hozir onlayn' : conversation.peerPhoneNumber;
 
   function send() {
     const text = draft.trim();
     if (!text) return;
-    sendMessage(route.params.conversationId, text);
     setDraft('');
+    void sendMessage(conversationId, text);
   }
 
   return (
@@ -48,7 +48,6 @@ export function ConversationScreen({ navigation, route }: Props) {
             <Text numberOfLines={1} style={styles.title}>{conversation.title}</Text>
             <Text numberOfLines={1} style={[styles.status, contact?.isOnline && styles.online]}>{status}</Text>
           </View>
-          <Text style={styles.more}>•••</Text>
         </View>
 
         <FlatList
@@ -56,34 +55,50 @@ export function ConversationScreen({ navigation, route }: Props) {
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.messages, conversationMessages.length === 0 && styles.emptyMessages]}
+          ListHeaderComponent={
+            historyState?.nextCursor ? (
+              <Pressable disabled={historyState.loading} onPress={() => void loadOlderMessages(conversationId)} style={styles.loadOlder}>
+                {historyState.loading ? <ActivityIndicator color="#1677FF" /> : <Text style={styles.loadOlderText}>Oldingi xabarlar</Text>}
+              </Pressable>
+            ) : null
+          }
           ListEmptyComponent={
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>Yangi suhbat</Text>
-              <Text style={styles.emptyText}>Birinchi xabarni yuborib suhbatni boshlang.</Text>
-            </View>
+            historyState?.loading ? (
+              <ActivityIndicator color="#1677FF" />
+            ) : historyState?.error ? (
+              <Pressable onPress={() => void loadMessages(conversationId, true)} style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>{historyState.error}</Text>
+                <Text style={styles.emptyText}>Qayta urinish</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>Yangi suhbat</Text>
+                <Text style={styles.emptyText}>Birinchi xabarni yuborib suhbatni boshlang.</Text>
+              </View>
+            )
           }
           renderItem={({ item }) => (
             <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs]}>
               <Text style={styles.messageText}>{item.text}</Text>
               <View style={styles.meta}>
                 <Text style={styles.messageTime}>{item.time}</Text>
-                {item.mine ? <Text style={[styles.check, item.read && styles.read]}>{item.read ? '✓✓' : '✓'}</Text> : null}
+                {item.mine && item.status === 'sending' ? <Text style={styles.sending}> · yuborilmoqda</Text> : null}
+                {item.mine && item.status === 'failed' ? (
+                  <Pressable onPress={() => void retryMessage(conversationId, item.clientMessageId)}>
+                    <Text style={styles.failed}> · yuborilmadi, qayta urinish</Text>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
           )}
         />
 
-        {conversation.kind === 'channel' ? (
-          <View style={styles.channelFooter}><Text style={styles.channelText}>Bildirishnomalar</Text></View>
-        ) : (
-          <View style={styles.composer}>
-            <Text style={styles.attach}>＋</Text>
-            <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={send} placeholder="Xabar" placeholderTextColor="#98A2B3" multiline style={styles.input} />
-            <Pressable onPress={send} disabled={!draft.trim()} style={[styles.send, !draft.trim() && styles.sendDisabled]}>
-              <Text style={styles.sendText}>↑</Text>
-            </Pressable>
-          </View>
-        )}
+        <View style={styles.composer}>
+          <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={send} placeholder="Xabar" placeholderTextColor="#98A2B3" multiline style={styles.input} />
+          <Pressable onPress={send} disabled={!draft.trim()} style={[styles.send, !draft.trim() && styles.sendDisabled]}>
+            <Text style={styles.sendText}>↑</Text>
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -100,26 +115,24 @@ const styles = StyleSheet.create({
   title: { color: '#101828', fontSize: 16, fontWeight: '700' },
   status: { color: '#667085', fontSize: 12, marginTop: 2 },
   online: { color: '#12B76A' },
-  more: { color: '#667085', fontSize: 18, letterSpacing: 1 },
-  messages: { padding: 14, paddingTop: 24 },
+  messages: { padding: 14, paddingTop: 16 },
   emptyMessages: { flexGrow: 1, justifyContent: 'center' },
   emptyCard: { alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 14, maxWidth: 280, paddingHorizontal: 18, paddingVertical: 14 },
   emptyTitle: { color: '#101828', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   emptyText: { color: '#667085', fontSize: 13, lineHeight: 19, marginTop: 4, textAlign: 'center' },
-  bubble: { borderRadius: 16, marginBottom: 8, maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 8 },
+  loadOlder: { alignItems: 'center', paddingBottom: 14 },
+  loadOlderText: { color: '#1677FF', fontSize: 13, fontWeight: '600' },
+  bubble: { borderRadius: 16, marginBottom: 8, maxWidth: '88%', paddingHorizontal: 12, paddingVertical: 8 },
   mine: { alignSelf: 'flex-end', backgroundColor: '#D9FDD3', borderBottomRightRadius: 5 },
   theirs: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderBottomLeftRadius: 5 },
-  messageText: { color: '#101828', fontSize: 15, lineHeight: 21, paddingRight: 10 },
+  messageText: { color: '#101828', fontSize: 15, lineHeight: 21 },
   meta: { alignItems: 'center', alignSelf: 'flex-end', flexDirection: 'row', marginLeft: 16, marginTop: 3 },
   messageTime: { color: '#667085', fontSize: 10 },
-  check: { color: '#98A2B3', fontSize: 11, marginLeft: 3 },
-  read: { color: '#1677FF' },
+  sending: { color: '#667085', fontSize: 10 },
+  failed: { color: '#D92D20', fontSize: 10, fontWeight: '600' },
   composer: { alignItems: 'flex-end', backgroundColor: '#FFFFFF', borderTopColor: '#EAECF0', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', minHeight: 58, paddingHorizontal: 10, paddingVertical: 8 },
-  attach: { color: '#667085', fontSize: 28, marginBottom: 3, marginRight: 8 },
   input: { backgroundColor: '#F2F4F7', borderRadius: 20, color: '#101828', flex: 1, fontSize: 15, maxHeight: 100, minHeight: 40, paddingHorizontal: 15, paddingVertical: 9 },
   send: { alignItems: 'center', backgroundColor: '#1677FF', borderRadius: 20, height: 40, justifyContent: 'center', marginLeft: 8, width: 40 },
   sendDisabled: { backgroundColor: '#B2CCFF' },
   sendText: { color: '#FFFFFF', fontSize: 23, fontWeight: '700' },
-  channelFooter: { alignItems: 'center', backgroundColor: '#FFFFFF', borderTopColor: '#EAECF0', borderTopWidth: StyleSheet.hairlineWidth, height: 54, justifyContent: 'center' },
-  channelText: { color: '#1677FF', fontSize: 15, fontWeight: '600' },
 });

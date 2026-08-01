@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { FlatList, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { useAppStore } from '../store/AppStore';
-import { ConversationKind } from '../types';
+import type { ConversationKind } from '../types';
 
 type Filter = 'all' | ConversationKind;
 type ChatsNavigation = CompositeNavigationProp<
@@ -17,13 +17,11 @@ type ChatsNavigation = CompositeNavigationProp<
 const filters: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Barchasi' },
   { id: 'direct', label: 'Shaxsiy' },
-  { id: 'group', label: 'Guruhlar' },
-  { id: 'channel', label: 'Kanallar' },
 ];
 
 export function HomeScreen() {
   const navigation = useNavigation<ChatsNavigation>();
-  const { conversations } = useAppStore();
+  const { conversations, conversationsError, conversationsLoading, refreshConversations } = useAppStore();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const visibleItems = useMemo(() => {
@@ -33,9 +31,7 @@ export function HomeScreen() {
       .filter(
         (item) =>
           (filter === 'all' || item.kind === filter) &&
-          (!normalized ||
-            item.title.toLocaleLowerCase().includes(normalized) ||
-            item.subtitle.toLocaleLowerCase().includes(normalized)),
+          (!normalized || item.title.toLocaleLowerCase().includes(normalized) || item.subtitle.toLocaleLowerCase().includes(normalized)),
       );
   }, [conversations, filter, query]);
 
@@ -70,20 +66,26 @@ export function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={visibleItems.length === 0 && styles.emptyList}
-        ListEmptyComponent={<Text style={styles.empty}>Hech narsa topilmadi</Text>}
+        ListEmptyComponent={
+          conversationsLoading ? (
+            <ActivityIndicator color="#1677FF" />
+          ) : conversationsError ? (
+            <Pressable onPress={() => void refreshConversations()}>
+              <Text style={styles.empty}>{conversationsError} Qayta urinish</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.empty}>Hozircha chatlar yo‘q</Text>
+          )
+        }
         renderItem={({ item }) => (
           <Pressable onPress={() => navigation.navigate('Conversation', { conversationId: item.id })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             <Avatar initials={item.initials} color={item.avatarColor} />
             <View style={styles.rowBody}>
               <View style={styles.rowTop}>
-                <Text numberOfLines={1} style={styles.name}>{item.title}{item.verified ? '  ✓' : ''}</Text>
-                <Text style={[styles.time, item.unread > 0 && styles.timeUnread]}>{item.time}</Text>
+                <Text numberOfLines={1} style={styles.name}>{item.title}</Text>
+                <Text style={styles.time}>{item.time}</Text>
               </View>
-              <View style={styles.rowBottom}>
-                <Text numberOfLines={1} style={styles.preview}>{item.subtitle}</Text>
-                {item.muted ? <Text style={styles.muted}>⌁</Text> : null}
-                {item.unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{item.unread}</Text></View> : null}
-              </View>
+              <Text numberOfLines={1} style={styles.preview}>{item.subtitle}</Text>
             </View>
           </Pressable>
         )}
@@ -110,14 +112,9 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: '#F9FAFB' },
   rowBody: { borderBottomColor: '#EAECF0', borderBottomWidth: StyleSheet.hairlineWidth, flex: 1, marginLeft: 12, paddingBottom: 10 },
   rowTop: { alignItems: 'center', flexDirection: 'row' },
-  rowBottom: { alignItems: 'center', flexDirection: 'row', marginTop: 5 },
   name: { color: '#101828', flex: 1, fontSize: 16, fontWeight: '600' },
   time: { color: '#98A2B3', fontSize: 12, marginLeft: 8 },
-  timeUnread: { color: '#1677FF' },
-  preview: { color: '#667085', flex: 1, fontSize: 14 },
-  muted: { color: '#98A2B3', marginHorizontal: 5 },
-  badge: { alignItems: 'center', backgroundColor: '#1677FF', borderRadius: 11, minWidth: 22, paddingHorizontal: 6, paddingVertical: 2 },
-  badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  preview: { color: '#667085', fontSize: 14, marginTop: 5 },
   emptyList: { flexGrow: 1, justifyContent: 'center' },
-  empty: { color: '#98A2B3', textAlign: 'center' },
+  empty: { color: '#98A2B3', paddingHorizontal: 24, textAlign: 'center' },
 });

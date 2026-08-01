@@ -4,6 +4,7 @@ import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
+import { ApiError } from '../auth/api';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { useAppStore } from '../store/AppStore';
 import { Contact } from '../types';
@@ -37,6 +38,7 @@ export function ContactSelectionScreen({ navigation }: ContactSelectionProps) {
 function ContactsContent({ onBack, onOpenConversation }: ContactsContentProps) {
   const { contacts, createDirectConversation } = useAppStore();
   const [query, setQuery] = useState('');
+  const [openingContactId, setOpeningContactId] = useState<string | null>(null);
   const visibleContacts = useMemo(
     () => [...contacts].filter((contact) => matchesContact(contact, query)).sort((left, right) => contactFullName(left).localeCompare(contactFullName(right), 'uz')),
     [contacts, query],
@@ -60,13 +62,24 @@ function ContactsContent({ onBack, onOpenConversation }: ContactsContentProps) {
     );
   }
 
-  function openContact(contact: Contact) {
+  async function openContact(contact: Contact) {
     if (!contact.isRegistered) {
       invite(contact);
       return;
     }
-    const conversationId = createDirectConversation(contact.id);
-    onOpenConversation(conversationId);
+    if (openingContactId) return;
+    setOpeningContactId(contact.id);
+    try {
+      const conversationId = await createDirectConversation(contact);
+      onOpenConversation(conversationId);
+    } catch (error) {
+      Alert.alert(
+        'Suhbatni ochib bo‘lmadi',
+        error instanceof ApiError ? error.message : 'Server bilan bog‘lanishda xatolik yuz berdi.',
+      );
+    } finally {
+      setOpeningContactId(null);
+    }
   }
 
   const emptyText = contacts.length === 0 ? 'Kontaktlar mavjud emas' : 'Qidiruv bo‘yicha kontakt topilmadi';
@@ -113,11 +126,17 @@ function ContactsContent({ onBack, onOpenConversation }: ContactsContentProps) {
               ? item.isOnline ? 'hozir onlayn' : item.lastSeen ? `oxirgi faollik: ${item.lastSeen}` : 'oflayn'
               : 'Taklif qilish';
             return (
-              <Pressable onPress={() => openContact(item)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <Pressable
+                disabled={openingContactId !== null}
+                onPress={() => void openContact(item)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
                 <Avatar initials={item.initials} color={item.avatarColor} />
                 <View style={styles.rowBody}>
                   <Text numberOfLines={1} style={styles.name}>{contactFullName(item)}</Text>
-                  <Text numberOfLines={1} style={[styles.status, item.isOnline && styles.online, !item.isRegistered && styles.invite]}>{status}</Text>
+                  <Text numberOfLines={1} style={[styles.status, item.isOnline && styles.online, !item.isRegistered && styles.invite]}>
+                    {openingContactId === item.id ? 'Suhbat ochilmoqda…' : status}
+                  </Text>
                 </View>
                 {!item.isRegistered ? <Text style={styles.inviteAction}>Taklif</Text> : null}
               </Pressable>
